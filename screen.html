@@ -47,6 +47,7 @@
 <div id="commentary"></div>
 <div id="host"><div style="font-weight:900;font-size:22px;margin-bottom:8px">🧻 Your name & face</div>
   <input id="hname" maxlength="18" placeholder="Your name"><div id="hfaces"></div>
+  <label id="hupl" style="display:inline-block;background:#ffffff22;padding:9px 14px;border-radius:999px;font-weight:700;margin-bottom:10px">📷 Upload your own meme<input type="file" id="hfile" accept="image/*" hidden></label><br>
   <button id="hostGo">ENTER KOPITIAM ▶</button>
   <div style="font-size:13px;opacity:.75;margin-top:8px">On this screen: swipe UP anywhere to throw. Others scan the QR.</div></div>
 <button class="btn" id="startBtn" style="display:none">START ROUND ▶</button>
@@ -140,7 +141,7 @@ function faceTexture(face){
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const drawEmoji = (e)=>{ g.clearRect(0,0,256,256); g.font = "200px serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(e, 128, 140); tex.needsUpdate = true; };
-  if (face && face.startsWith("http")) {
+  if (face && (face.startsWith("http") || face.startsWith("data:"))) {
     drawEmoji("🙂");
     const img = new Image(); img.crossOrigin = "anonymous";
     img.onload = () => { g.clearRect(0,0,256,256); g.save(); g.beginPath(); g.arc(128,128,124,0,7); g.clip();
@@ -377,6 +378,19 @@ let hostFace = "🗿", hostName = "Host";
 const hf = document.getElementById("hfaces");
 function drawHF(){ hf.innerHTML = ""; HF.forEach(f=>{ const b = document.createElement("button"); b.textContent = f; if (f===hostFace) b.className = "on"; b.onclick = ()=>{ hostFace = f; drawHF(); }; hf.appendChild(b); }); }
 drawHF();
+document.getElementById("hfile").onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return; const lbl = document.getElementById("hupl");
+  lbl.firstChild.textContent = "⏳ Uploading… ";
+  try {
+    const img = await createImageBitmap(file); const c = document.createElement("canvas"); c.width = c.height = 256;
+    const sc = Math.max(256/img.width, 256/img.height); c.getContext("2d").drawImage(img, 128-img.width*sc/2, 128-img.height*sc/2, img.width*sc, img.height*sc);
+    let url = c.toDataURL("image/jpeg", .85);
+    if (sb) { const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",.85)); const path = `host-${Date.now()}.jpg`;
+      const { error } = await sb.storage.from("faces").upload(path, blob, { contentType:"image/jpeg" });
+      if (!error) url = sb.storage.from("faces").getPublicUrl(path).data.publicUrl; }
+    hostFace = url; drawHF(); lbl.firstChild.textContent = "✅ Meme face set! ";
+  } catch (err) { lbl.firstChild.textContent = "❌ Upload failed, pick an emoji "; }
+};
 document.getElementById("hostGo").onclick = () => {
   hostName = (document.getElementById("hname").value || "Host").trim().slice(0,18);
   document.getElementById("host").style.display = "none"; document.getElementById("startBtn").style.display = "block";
