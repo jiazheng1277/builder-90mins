@@ -25,8 +25,8 @@
   .fly{position:fixed;font-size:60px;pointer-events:none;transition:transform .45s ease-in,opacity .45s;z-index:9}
   #me{font-size:14px;opacity:.7}
   #pack{width:34vw!important;height:22vw!important;font-size:40px!important}
-  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:92vw}
-  #grid button{aspect-ratio:1;border-radius:50%;border:0;background:#f07b1f;font-size:13px;font-weight:900;color:#111;box-shadow:0 5px 0 #0007}
+  #grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:88vw;box-sizing:border-box}
+  #grid button{width:100%;min-width:0;padding:0;aspect-ratio:1;border-radius:50%;border:0;background:#f07b1f;font-size:13px;font-weight:900;color:#111;box-shadow:0 5px 0 #0007}
   #grid button.god{background:#ffd84a;box-shadow:0 0 0 5px #fff,0 0 24px 8px #ffd84a;animation:pulse .6s infinite alternate}
   #grid button:active{transform:scale(.9)}
   @keyframes pulse{to{transform:scale(1.08)}}

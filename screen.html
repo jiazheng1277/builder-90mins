@@ -454,7 +454,7 @@ renderer.domElement.addEventListener("pointerup", e=>{ if(!ldown) return; ldown=
   if (dy > -30 || phase!=="play") return;
   e.preventDefault();
   onThrow({ pid:"host", name:hostName, color:"#ff2d55", face:hostFace, dx: dx/Math.max(80,-dy) + (lsx/innerWidth-.5)*1.2, power: Math.min(1.6,(-dy/dt)/1.2), item: rollItem() }); });
-const BOTN = ["Auntie Mei","Uncle Lim","Ah Beng","Ah Huat","Makcik Siti","Uncle Raju","Kopi Kia","Ah Lian","Aunty Rose","Ah Seng","Boss Tan","Ah Girl","Uncle Muthu","Ah Pek","Kiasu Kevin","NS Boy","Grab Uncle","Tuition Mum","Crypto Bro","Ah Ma","Intern Dave","Uncle Ong","Makcik Ros","Ah Boy","Bubble Tea Girl","Durian King","Uncle Kopi O","Lanyard Lady","Ah Gong","Startup CEO","Aunty Lucy","Kopi Peng","Ah Tiong","Aunty Faridah","Bangla Bro","Ah Hock","Mat Rempit","Uncle Teh","Ah Neh","Pasar Queen"];
+const BOTN = ["Ah Beng","Ah Lian","Ah Seng","Ah Huat","Ah Kow","Ah Hock","Ah Pek","Ah Ma","Ah Gong","Ah Boy","Ah Girl","Ah Mei","Ah Chye","Ah Keat","Ah Di","Ah Ger","Kaypoh Aunty","Kiasu Uncle","Towkay Tan","Lao Ban","Kopi Kaki","Taiko","Botak","Fatty Boy","Blur King","Sotong","Atas Girl","Chao Recruit","Encik","Sergeant","Makcik","Pakcik","Uncle Kopi O","Aunty Teh Peng","Siao Char Bor","Ah Long","Grab Uncle","Tuition Mum","Kopitiam Cat","Durian King"];
 const BOTF = ["🤡","💀","🗿","🤪","😏","😤","🥴","🤑","😈","👺","🙃","😭","🤓","🥸","🐸","🫠"];
 const BOTC = ["#e74c3c","#3498db","#2ecc71","#9b59b6","#e67e22","#1abc9c","#f1c40f","#e84393","#00b894","#6c5ce7"];
 const bots = [];
