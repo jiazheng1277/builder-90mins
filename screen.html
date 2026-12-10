@@ -44,12 +44,13 @@
 </div>
 <div id="center"><div id="big"></div></div>
 <div id="banner"></div>
+<div id="combo" style="position:fixed;left:16px;top:42%;z-index:5;font-weight:900;text-shadow:0 4px 0 #000;pointer-events:none"></div>
 <div id="commentary"></div>
 <div id="host"><div style="font-weight:900;font-size:22px;margin-bottom:8px">🧻 CHOPE YOUR SEAT LA!<br><span style="font-size:15px;opacity:.8">Your name & face</span></div>
   <input id="hname" maxlength="18" placeholder="Your name"><div id="hfaces"></div>
   <label id="hupl" style="display:inline-block;background:#ffffff22;padding:9px 14px;border-radius:999px;font-weight:700;margin-bottom:10px">📷 Upload your own meme<input type="file" id="hfile" accept="image/*" hidden></label><br>
   <button id="hostGo">ENTER KOPITIAM ▶</button>
-  <div style="font-size:13px;opacity:.75;margin-top:8px">On this screen: swipe UP anywhere to throw. Others scan the QR.</div></div>
+  <div style="font-size:13px;opacity:.75;margin-top:8px">On this screen: TAP a table to throw. Others scan the QR.</div></div>
 <button class="btn" id="startBtn" style="display:none">START ROUND ▶</button>
 <button class="btn" id="botBtn">🤖 +5 bots</button>
 <script type="module">
@@ -209,14 +210,22 @@ const KINDS = [
   { key:"fan", label:"🌀 RIGHT UNDER THE FAN" }, { key:"plug", label:"🔌 GOT POWER PLUG" }, { key:"shade", label:"😎 NO SUN SEAT" } ];
 function onThrow(p){
   if (phase !== "play") return;
+  if (p.table != null && tables[p.table]) { p.tx = tables[p.table].x; p.tz = tables[p.table].z; }
   const a = ensureAvatar(p); a.hop = 1;
   throwsThisRound++;
   const power = Math.max(.15, Math.min(1.6, +p.power || .5));
   const from = a.group.position.clone().add(new THREE.Vector3(0, 2.4, 0));
-  const tx = Math.max(-19, Math.min(19, from.x + Math.max(-1.5, Math.min(1.5, +p.dx||0)) * 14 + (Math.random()-.5)*1.6));
-  const tz = Math.max(-10.5, Math.min(10, 10 - power*13 + (Math.random()-.5)*1.6));
+  let tx, tz;
+  if (p.tx != null) { const j = 1.4; tx = +p.tx + (Math.random()-.5)*2*j; tz = +p.tz + (Math.random()-.5)*2*j; }
+  else { tx = from.x + Math.max(-1.5, Math.min(1.5, +p.dx||0)) * 14 + (Math.random()-.5)*1.6; tz = 10 - power*13 + (Math.random()-.5)*1.6; }
+  tx = Math.max(-19, Math.min(19, tx)); tz = Math.max(-10.5, Math.min(10, tz));
   const mesh = makeProjectile(p.item, a.color); mesh.position.copy(from); scene.add(mesh);
-  flying.push({ mesh, from, to: new THREE.Vector3(tx, 0, tz), t:0, dur: .75 + power*.25, item: p.item || "tissue", pid: a.pid, name: a.name, spin: (Math.random()-.5)*14 });
+  const mine = p.pid === "host" || p.mine;
+  if (mine) { mesh.scale.setScalar(1.7); const y = labelSprite("👉 YOU", { scale: 3.2, bg:"#ff2d55", fg:"#fff" }); y.position.y = 1.6; mesh.add(y);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(.7,.95,24), new THREE.MeshBasicMaterial({ color:"#ff2d55", side:THREE.DoubleSide })); halo.rotation.x = -Math.PI/2; mesh.add(halo); }
+  else if (String(p.pid).startsWith("bot")) mesh.scale.setScalar(.75);
+  comboOf(a.pid).thrown++;
+  flying.push({ youLabel: mine ? mesh.children[mesh.children.length-2] : null, mesh, from, to: new THREE.Vector3(tx, 0, tz), t:0, dur: .75 + power*.25, item: p.item || "tissue", pid: a.pid, name: a.name, spin: (Math.random()-.5)*14 });
 }
 let bowl = null;
 function onLand(f){
@@ -235,9 +244,19 @@ function onLand(f){
     if (onGod) { const gone = t.packs.splice(0, Math.min(4, t.packs.length)); gone.forEach(q=>{ q.sweep = 1; }); popText(ITEMS.durian.pop, f.to, "#9be15d"); }
     setTimeout(()=>scene.remove(f.mesh), 900); return;
   }
-  if (onGod) { t.packs.push(f); popText(ITEMS[f.item]?.pop || "+1 " + f.name, f.to, "#ffd84a"); }
+  if (f.youLabel) f.mesh.remove(f.youLabel);
+  const st = comboOf(f.pid); if (onGod) { st.c++; st.best = Math.max(st.best, st.c); } else st.c = 0;
+  if (f.pid === "host") showCombo(st); else if (ch && !String(f.pid).startsWith("bot")) ch.send({ type:"broadcast", event:"combo", payload:{ pid:f.pid, c:st.c, word: comboWord(st.c), hit: onGod } });
+  if (onGod) { t.packs.push(f); if (f.pid === "host") popText("✅ YOU CHOPE! " + (ITEMS[f.item]?.pop || "+1"), f.to, "#ff2d55"); else popText(ITEMS[f.item]?.pop || "+1 " + f.name, f.to, "#ffd84a"); }
+  else if (f.pid === "host") popText("❌ MISS", f.to, "#ff2d55");
   landed.push(f);
 }
+let combos = {};
+function comboOf(pid){ return combos[pid] ||= { c:0, best:0, thrown:0 }; }
+function comboWord(c){ return c>=16?"SHIOK LAH!!!": c>=12?"BRAVO!!": c>=8?"EXCELLENT!": c>=5?"GREAT!": c>=3?"GOOD!":""; }
+function showCombo(st){ const el = document.getElementById("combo"); const w = comboWord(st.c);
+  el.innerHTML = `<div style="font-size:18px;color:#fff">🧻 Thrown: ${st.thrown}</div>` + (st.c ? `<div style="font-size:${40+Math.min(st.c,16)*3}px;color:#ff2d55">COMBO x${st.c}</div>` : `<div style="font-size:32px;color:#aaa">COMBO BREAK 💔</div>`) + (w ? `<div style="font-size:${34+Math.min(st.c,16)*2}px;color:#ffd84a">${w}</div>` : "");
+  el.animate([{ transform:"scale(1.35)" },{ transform:"scale(1)" }], { duration:220 }); }
 const pops = [];
 function popText(text, pos, color){ const s = labelSprite(text, { scale: 4.5, bg: null, fg: color }); s.position.copy(pos).add(new THREE.Vector3(0,3.2,0)); scene.add(s); pops.push({ s, t:0 }); }
 function owner(){ if (!godTable) return null; const m = {}; godTable.packs.forEach(p=>{ m[p.pid] = (m[p.pid]||0) + (ITEMS[p.item]?.w ?? 1); });
@@ -245,7 +264,7 @@ function owner(){ if (!godTable) return null; const m = {}; godTable.packs.forEa
 
 // ================= realtime =================
 let ch = null;
-function sendState(extra={}){ if (ch) ch.send({ type:"broadcast", event:"state", payload:{ phase, round, endsAt, god: godKind?.label, ...extra } }); }
+function sendState(extra={}){ if (ch) ch.send({ type:"broadcast", event:"state", payload:{ phase, round, endsAt, god: godKind?.label, godIndex: godTable ? tables.indexOf(godTable) : -1, ...extra } }); }
 if (sb) {
   ch = sb.channel(CHANNEL, { config: { broadcast: { self:false }, presence: { key:"screen" } } });
   ch.on("broadcast", { event:"throw" }, ({ payload }) => onThrow(payload));
@@ -262,7 +281,7 @@ if (sb) {
 // ================= round flow =================
 const big = document.getElementById("big"), timerEl = document.getElementById("timer"), banner = document.getElementById("banner");
 const total = {};
-let hero = null, celebrate = null, fx = [], celebTaunt = "";
+let hero = null, celebrate = null, fx = [], celebTaunt = "", lastStolen = false;
 document.getElementById("startBtn").onclick = startRound;
 addEventListener("keydown", e => { if (e.code === "Space" && (phase==="lobby"||phase==="result")) startRound(); });
 function clearRound(){
@@ -270,7 +289,7 @@ function clearRound(){
   tables.forEach(t=>t.packs=[]); if (bowl) scene.remove(bowl); if (godLabel) scene.remove(godLabel);
   if (hero) { scene.remove(hero.group); hero = null; } fx.forEach(o=>scene.remove(o)); fx = []; celebrate = null;
   Object.values(avatars).forEach(a=>{ a.group.visible = true; a.lab.visible = true; });
-  soupVictims = []; auntyVictims = []; throwsThisRound = 0;
+  soupVictims = []; auntyVictims = []; throwsThisRound = 0; combos = {}; document.getElementById("combo").innerHTML = "";
   camTargetPos.copy(CAM_HOME.pos); camTargetLook.copy(CAM_HOME.look); hemi.color.set("#fff3dd");
 }
 function startRound(){
@@ -293,11 +312,12 @@ async function endRound(){
   await new Promise(r => setTimeout(r, 1300));
   phase = "result";
   const o = owner(); let winner = o?.a; let stolen = null;
-  if (winner && (FORCE_STEAL || Math.random() < 0.3)) { stolen = { loser: winner, line: AUNTY_LINES[Math.floor(Math.random()*AUNTY_LINES.length)] };
+  if (winner && (FORCE_STEAL || (!lastStolen && Math.random() < 0.2))) { stolen = { loser: winner, line: AUNTY_LINES[Math.floor(Math.random()*AUNTY_LINES.length)] };
     winner = { pid:"npc-aunty", name:"路边 Aunty", color:"#7b4fa0", face:"👵" }; }
   if (winner && !stolen) total[winner.name] = (total[winner.name]||0) + 1;
   renderLB();
   const results = {}; if (winner) results[winner.pid] = 1;
+  lastStolen = !!stolen;
   startCelebration(winner, stolen);
   if (stolen) delete results[stolen.loser.pid];
   sendState({ results, winner: winner?.name || null, stolen: stolen ? stolen.loser.pid : null });
@@ -414,16 +434,23 @@ document.getElementById("hfile").onchange = async (e) => {
 document.getElementById("hostGo").onclick = () => {
   hostName = (document.getElementById("hname").value || "Host").trim().slice(0,18);
   document.getElementById("host").style.display = "none"; document.getElementById("startBtn").style.display = "block";
-  ensureAvatar({ pid:"host", name:hostName, color:"#222", face:hostFace });
+  const ha = ensureAvatar({ pid:"host", name:hostName, color:"#ff2d55", face:hostFace });
+  const arrow = labelSprite("👇 YOU", { scale: 3, bg:"#ff2d55", fg:"#fff" }); arrow.position.y = 4.3; ha.group.add(arrow);
 };
 // ================= input: swipe on screen + bots =================
 let lsx=0, lsy=0, lst=0, ldown=false;
 renderer.domElement.addEventListener("pointerdown", e=>{ e.preventDefault(); ldown=true; lsx=e.clientX; lsy=e.clientY; lst=performance.now(); });
+const ray = new THREE.Raycaster(), tablePlane = new THREE.Plane(new THREE.Vector3(0,1,0), -2.3), hit = new THREE.Vector3();
 renderer.domElement.addEventListener("pointerup", e=>{ if(!ldown) return; ldown=false;
+  if (Math.hypot(e.clientX-lsx, e.clientY-lsy) < 25 && phase === "play") {
+    ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1), camera);
+    if (ray.ray.intersectPlane(tablePlane, hit)) { const ti = tables.findIndex(tb => Math.hypot(hit.x - tb.x, hit.z - tb.z) < 2.8);
+      if (ti >= 0) onThrow({ pid:"host", name:hostName, color:"#ff2d55", face:hostFace, table: ti, power: 1, item: rollItem() }); }
+    return; }
   const dy=e.clientY-lsy, dx=e.clientX-lsx, dt=Math.max(30,performance.now()-lst);
   if (dy > -30 || phase!=="play") return;
   e.preventDefault();
-  onThrow({ pid:"host", name:hostName, color:"#222", face:hostFace, dx: dx/Math.max(80,-dy) + (lsx/innerWidth-.5)*1.2, power: Math.min(1.6,(-dy/dt)/1.2), item: rollItem() }); });
+  onThrow({ pid:"host", name:hostName, color:"#ff2d55", face:hostFace, dx: dx/Math.max(80,-dy) + (lsx/innerWidth-.5)*1.2, power: Math.min(1.6,(-dy/dt)/1.2), item: rollItem() }); });
 const BOTN = ["Auntie Mei","Uncle Lim","Ah Beng","Ah Huat","Makcik Siti","Uncle Raju","Kopi Kia","Ah Lian","Aunty Rose","Ah Seng","Boss Tan","Ah Girl","Uncle Muthu","Ah Pek","Kiasu Kevin","NS Boy","Grab Uncle","Tuition Mum","Crypto Bro","Ah Ma","Intern Dave","Uncle Ong","Makcik Ros","Ah Boy","Bubble Tea Girl","Durian King","Uncle Kopi O","Lanyard Lady","Ah Gong","Startup CEO","Aunty Lucy","Kopi Peng","Ah Tiong","Aunty Faridah","Bangla Bro","Ah Hock","Mat Rempit","Uncle Teh","Ah Neh","Pasar Queen"];
 const BOTF = ["🤡","💀","🗿","🤪","😏","😤","🥴","🤑","😈","👺","🙃","😭","🤓","🥸","🐸","🫠"];
 const BOTC = ["#e74c3c","#3498db","#2ecc71","#9b59b6","#e67e22","#1abc9c","#f1c40f","#e84393","#00b894","#6c5ce7"];
@@ -462,7 +489,7 @@ function loop(){
   if (phase==="countdown"){ big.textContent = left || "CHOPE!"; timerEl.textContent = ""; }
   else if (phase==="play"){ big.textContent = ""; timerEl.textContent = "⏱ " + left; }
   else if (phase==="settle"){ timerEl.textContent = "🛑"; }
-  else if (phase==="lobby" && document.getElementById("host").style.display === "none"){ big.innerHTML = '<div style="font-size:.5em">🧻 CHOPE YOUR SEAT LA!</div><div style="font-size:.22em">Scan QR · pick your face · swipe tissue onto the god table</div>'; }
+  else if (phase==="lobby" && document.getElementById("host").style.display === "none"){ big.innerHTML = '<div style="font-size:.5em">🧻 CHOPE YOUR SEAT LA!</div><div style="font-size:.22em">Scan QR · pick your face · TAP the god table to chope</div>'; }
   else timerEl.textContent = "";
   renderer.render(scene, camera); requestAnimationFrame(loop);
 }

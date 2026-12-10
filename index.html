@@ -24,6 +24,12 @@
   #next{font-size:18px;background:#0006;padding:6px 14px;border-radius:999px}
   .fly{position:fixed;font-size:60px;pointer-events:none;transition:transform .45s ease-in,opacity .45s;z-index:9}
   #me{font-size:14px;opacity:.7}
+  #pack{width:34vw!important;height:22vw!important;font-size:40px!important}
+  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:92vw}
+  #grid button{aspect-ratio:1;border-radius:50%;border:0;background:#f07b1f;font-size:13px;font-weight:900;color:#111;box-shadow:0 5px 0 #0007}
+  #grid button.god{background:#ffd84a;box-shadow:0 0 0 5px #fff,0 0 24px 8px #ffd84a;animation:pulse .6s infinite alternate}
+  #grid button:active{transform:scale(.9)}
+  @keyframes pulse{to{transform:scale(1.08)}}
 </style>
 </head>
 <body>
@@ -41,7 +47,8 @@
   <div id="status">Connecting…</div>
   <div id="next"></div>
   <div id="pack"><div class="band"></div><span id="icon">🧻</span></div>
-  <div id="hint">⬆️ SWIPE UP to throw · left/right to aim</div>
+  <div id="grid"></div>
+  <div id="hint">👆 TAP the glowing table to chope (same layout as big screen)</div>
   <div id="me"></div>
 </div>
 <script type="module">
@@ -93,12 +100,28 @@ document.getElementById("go").onclick = () => {
   nextItem = rollItem(); showItem();
   ch = sb.channel(CHANNEL, { config: { broadcast: { self: false }, presence: { key: pid } } });
   ch.on("broadcast", { event: "state" }, ({ payload }) => onState(payload));
+  ch.on("broadcast", { event: "combo" }, ({ payload }) => { if (payload.pid !== pid) return;
+    document.getElementById("next").innerHTML = payload.hit ? `<b style="color:#ff2d55;font-size:26px">COMBO x${payload.c}</b> <b style="color:#ffd84a;font-size:24px">${payload.word||""}</b>` : `<b style="color:#aaa">COMBO BREAK 💔 missed</b>`;
+    if (payload.word && navigator.vibrate) navigator.vibrate(60); });
   ch.subscribe(s => { if (s === "SUBSCRIBED") { ch.track({ name: myName, color, face: myFace }); ch.send({ type:"broadcast", event:"hello", payload:{ pid, name: myName, color, face: myFace } }); setStatus(); } });
 };
 
 let resultText = "";
+let godIndex = -1;
+const grid = document.getElementById("grid");
+for (let i=0;i<12;i++){ const b = document.createElement("button"); b.onclick = (e)=>tapTable(i, e); grid.appendChild(b); }
+function paintGrid(){ [...grid.children].forEach((b,i)=>{ b.className = i===godIndex ? "god" : ""; b.textContent = i===godIndex ? "⭐ GOD" : ""; }); }
+function tapTable(i, e){
+  if (!ch) return;
+  if (phase !== "play") { flash("Not yet! Wait for CHOPE NOW"); return; }
+  if (performance.now() - lastThrow < 300) return; lastThrow = performance.now();
+  ch.send({ type:"broadcast", event:"throw", payload:{ pid, name: myName, color, face: myFace, table: i, power: 1, item: nextItem, mine: false } });
+  flyAnim(nextItem, e.clientX, e.clientY); if (navigator.vibrate) navigator.vibrate(25);
+  nextItem = rollItem(); showItem();
+}
 function onState(p){
   const prev = phase; phase = p.phase; endsAt = p.endsAt;
+  if (p.godIndex != null && p.godIndex !== godIndex){ godIndex = p.godIndex; paintGrid(); }
   if (p.phase === "result" && p.results){
     const mine = p.results[pid] || 0;
     resultText = p.stolen === pid ? "💀 You won… then 惨败给路边 Aunty. Respect elderly lah!" : mine ? `👑 YOU CHOPE THE GOD TABLE!` : `😭 ${p.winner ? p.winner + " got the table." : "Nobody got it."} Paiseh lah.`;
@@ -120,7 +143,7 @@ setInterval(()=>{ if (phase==="play"){ const l=Math.max(0,Math.ceil((endsAt-Date
 // swipe
 const pack = document.getElementById("pack");
 let sx=0, sy=0, st=0, down=false;
-addEventListener("pointerdown", e => { if (!ch) return; down=true; sx=e.clientX; sy=e.clientY; st=performance.now(); pack.style.transform="scale(.94)"; });
+addEventListener("pointerdown", e => { return; down=true; sx=e.clientX; sy=e.clientY; st=performance.now(); pack.style.transform="scale(.94)"; });
 addEventListener("pointerup", e => {
   if (!down) return; down=false; pack.style.transform="";
   const dx = e.clientX - sx, dy = e.clientY - sy, dt = Math.max(30, performance.now()-st);
