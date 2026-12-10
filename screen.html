@@ -52,6 +52,7 @@
   <button id="hostGo">ENTER KOPITIAM ▶</button>
   <div style="font-size:13px;opacity:.75;margin-top:8px">On this screen: TAP a table to throw. Others scan the QR.</div></div>
 <button class="btn" id="startBtn" style="display:none">START ROUND ▶</button>
+<button class="btn" id="skipBtn" style="display:none;left:50%;top:78%;transform:translateX(-50%);font-size:18px;padding:10px 22px;background:#fff;color:#111">SKIP WAIT ▶</button>
 <button class="btn" id="botBtn">🤖 +5 bots</button>
 <script type="module">
 import * as THREE from "./vendor/three.module.min.js";
@@ -264,7 +265,7 @@ function owner(){ if (!godTable) return null; const m = {}; godTable.packs.forEa
 
 // ================= realtime =================
 let ch = null;
-function sendState(extra={}){ if (ch) ch.send({ type:"broadcast", event:"state", payload:{ phase, round, endsAt, god: godKind?.label, godIndex: godTable ? tables.indexOf(godTable) : -1, ...extra } }); }
+function sendState(extra={}){ if (ch) ch.send({ type:"broadcast", event:"state", payload:{ phase, round, endsAt, players: humans().length, god: godKind?.label, godIndex: godTable ? tables.indexOf(godTable) : -1, ...extra } }); }
 if (sb) {
   ch = sb.channel(CHANNEL, { config: { broadcast: { self:false }, presence: { key:"screen" } } });
   ch.on("broadcast", { event:"throw" }, ({ payload }) => onThrow(payload));
@@ -282,8 +283,18 @@ if (sb) {
 const big = document.getElementById("big"), timerEl = document.getElementById("timer"), banner = document.getElementById("banner");
 const total = {};
 let hero = null, celebrate = null, fx = [], celebTaunt = "", lastStolen = false;
-document.getElementById("startBtn").onclick = startRound;
-addEventListener("keydown", e => { if (e.code === "Space" && (phase==="lobby"||phase==="result")) startRound(); });
+let firstLobby = true, lobbyTimer = null;
+function humans(){ return Object.values(avatars).filter(a=>!String(a.pid).startsWith("bot")); }
+function openLobby(){
+  document.getElementById("startBtn").style.display = "none"; document.getElementById("skipBtn").style.display = "block";
+  document.getElementById("commentary").style.display = "none"; banner.style.display = "none";
+  clearRound(); godTable = null; godKind = null; ring.visible = false; beam.visible = false;
+  phase = "waiting"; endsAt = Date.now() + (firstLobby ? 20000 : 10000); firstLobby = false; sendState();
+  clearTimeout(lobbyTimer); lobbyTimer = setTimeout(startRound, endsAt - Date.now());
+}
+document.getElementById("skipBtn").onclick = () => { clearTimeout(lobbyTimer); startRound(); };
+document.getElementById("startBtn").onclick = openLobby;
+addEventListener("keydown", e => { if (e.code === "Space" && (phase==="lobby"||phase==="result")) openLobby(); });
 function clearRound(){
   landed.forEach(f=>scene.remove(f.mesh)); landed = []; flying.forEach(f=>scene.remove(f.mesh)); flying.length = 0;
   tables.forEach(t=>t.packs=[]); if (bowl) scene.remove(bowl); if (godLabel) scene.remove(godLabel);
@@ -294,7 +305,7 @@ function clearRound(){
   camTargetPos.copy(CAM_HOME.pos); camTargetLook.copy(CAM_HOME.look); hemi.color.set("#fff3dd");
 }
 function startRound(){
-  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("startBtn").style.display = "none"; document.getElementById("skipBtn").style.display = "none";
   document.getElementById("commentary").style.display = "none"; banner.style.display = "none"; big.innerHTML = "";
   clearRound(); round++; fillBots(40);
   godTable = tables[Math.floor(Math.random()*tables.length)];
@@ -492,6 +503,8 @@ function loop(){
   if (phase==="countdown"){ big.textContent = left || "CHOPE!"; timerEl.textContent = ""; }
   else if (phase==="play"){ big.textContent = ""; timerEl.textContent = "⏱ " + left; }
   else if (phase==="settle"){ timerEl.textContent = "🛑"; }
+  else if (phase==="waiting"){ timerEl.textContent = "";
+    const hs = humans(); big.innerHTML = `<div style="font-size:.32em">⏳ NEXT ROUND IN ${left}s</div><div style="font-size:.5em;color:#ffd84a">👥 ${hs.length} REAL PLAYER${hs.length===1?"":"S"}</div><div style="font-size:.16em;max-width:70vw;margin:auto">${hs.map(a=>esc(a.name)).join(" · ") || "Scan the QR to join!"}</div><div style="font-size:.14em;opacity:.8">Bots will fill the rest to 40</div>`; }
   else if (phase==="lobby" && document.getElementById("host").style.display === "none"){ big.innerHTML = '<div style="font-size:.5em">🧻 CHOPE YOUR SEAT LA!</div><div style="font-size:.22em">Scan QR · pick your face · TAP the god table to chope</div>'; }
   else timerEl.textContent = "";
   renderer.render(scene, camera); requestAnimationFrame(loop);

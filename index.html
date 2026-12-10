@@ -107,7 +107,7 @@ document.getElementById("go").onclick = () => {
 };
 
 let resultText = "";
-let godIndex = -1;
+let godIndex = -1, lobbyN = 0;
 const grid = document.getElementById("grid");
 for (let i=0;i<12;i++){ const b = document.createElement("button"); b.onclick = (e)=>tapTable(i, e); grid.appendChild(b); }
 function paintGrid(){ [...grid.children].forEach((b,i)=>{ b.className = i===godIndex ? "god" : ""; b.textContent = i===godIndex ? "⭐ GOD" : ""; }); }
@@ -120,7 +120,8 @@ function tapTable(i, e){
   nextItem = rollItem(); showItem();
 }
 function onState(p){
-  const prev = phase; phase = p.phase; endsAt = p.endsAt;
+  const prev = phase; phase = p.phase; endsAt = p.endsAt; if (p.players != null) lobbyN = p.players;
+  if (p.phase === "waiting" && navigator.vibrate && prev !== "waiting") navigator.vibrate(100);
   if (p.godIndex != null && p.godIndex !== godIndex){ godIndex = p.godIndex; paintGrid(); }
   if (p.phase === "result" && p.results){
     const mine = p.results[pid] || 0;
@@ -134,11 +135,12 @@ function onState(p){
 function setStatus(p){
   const s = document.getElementById("status");
   if (phase === "play") s.innerHTML = "🔥 CHOPE NOW!! 🔥";
+  else if (phase === "waiting") s.textContent = `⏳ Lobby — round starts in ${Math.max(0,Math.ceil((endsAt-Date.now())/1000))}s · 👥 ${lobbyN} players`;
   else if (phase === "countdown") s.textContent = "Get ready… look at the big screen 👀";
   else if (phase === "result" || phase === "settle") s.textContent = resultText || "Counting tissues…";
   else s.textContent = "Waiting for host to start…";
 }
-setInterval(()=>{ if (phase==="play"){ const l=Math.max(0,Math.ceil((endsAt-Date.now())/1000)); document.getElementById("status").textContent = `🔥 CHOPE NOW!! ${l}s`; } }, 250);
+setInterval(()=>{ if (phase==="waiting") setStatus(); if (phase==="play"){ const l=Math.max(0,Math.ceil((endsAt-Date.now())/1000)); document.getElementById("status").textContent = `🔥 CHOPE NOW!! ${l}s`; } }, 250);
 
 // swipe
 const pack = document.getElementById("pack");
