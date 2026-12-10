@@ -168,9 +168,9 @@ function makeAvatar(pid, name, color, face){
 function setFace(a, face){ if (face && face !== a.face){ a.face = face; a.faceS.material.map = faceTexture(face); a.faceS.material.needsUpdate = true; } }
 function ensureAvatar(p){ let a = avatars[p.pid]; if (!a) a = makeAvatar(p.pid, String(p.name||"?").slice(0,18), p.color||"#e74c3c", p.face||"🙂"); else setFace(a, p.face); return a; }
 function layoutCrowd(){
-  const list = Object.values(avatars); const perRow = 18;
+  const list = Object.values(avatars); const perRow = 21;
   list.forEach((a,i)=>{ const row = Math.floor(i/perRow), col = i%perRow, n = Math.min(perRow, list.length - row*perRow);
-    a.home = new THREE.Vector3((col - (n-1)/2) * 2.1, 0, 11.5 + row*2.2); if (!a.placed){ a.group.position.copy(a.home); a.placed = true; } });
+    a.home = new THREE.Vector3((col - (n-1)/2) * 1.85, 0, 11 + row*2.1); if (!a.placed){ a.group.position.copy(a.home); a.placed = true; } });
 }
 
 // ================= throws =================
@@ -183,9 +183,25 @@ function makeProjectile(item, color){
   if (item === "aunty"){ const g = new THREE.Group();
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: faceTexture("👵"), transparent:true })); s.scale.set(2.2,2.2,1); g.add(s);
     const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: faceTexture("🧹"), transparent:true })); b.scale.set(1.4,1.4,1); b.position.set(.8,-.3,0); g.add(b); return g; }
+  if (ITEMS[item]?.emoji){ const g = new THREE.Group(); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: faceTexture(ITEMS[item].emoji), transparent:true })); sp.scale.set(1.8,1.8,1); sp.position.y = .6; g.add(sp); return g; }
   const g = new THREE.Group(); const m = new THREE.Mesh(tissueGeo, whiteMat); m.castShadow = true; g.add(m);
   const band = new THREE.Mesh(new THREE.BoxGeometry(.92,.37,.18), new THREE.MeshStandardMaterial({ color })); g.add(band); return g;
 }
+const ITEMS = {
+  tissue:   { w:1, emoji:null },
+  umbrella: { w:2, emoji:null, pop:"☂️ x2!" },
+  baby:     { w:3, emoji:"👶", pop:"👶 BABY CHOPE x3! WAAAH" },
+  slipper:  { w:1, emoji:"🩴", pop:"🩴 UNCLE SLIPPER!" },
+  newspaper:{ w:1, emoji:"📰", pop:"📰 ZAOBAO CHOPE" },
+  lanyard:  { w:2, emoji:"🪪", pop:"🪪 OFFICE PASS x2" },
+  cat:      { w:2, emoji:"🐈", pop:"🐈 KOPITIAM CAT x2" },
+  grandma:  { w:3, emoji:"🧓", pop:"🧓 AH MA SIT DOWN x3" },
+  tapao:    { w:1, emoji:"🥡", pop:"🥡 TAPAO BAG" },
+  durian:   { w:0, emoji:"🍈", pop:"🍈 DURIAN! EVERYBODY RUN!" },
+  aunty:    { w:0, emoji:null },
+};
+function rollItem(){ const r = Math.random();
+  return r<.05?"aunty": r<.10?"durian": r<.15?"baby": r<.20?"grandma": r<.26?"umbrella": r<.31?"slipper": r<.36?"lanyard": r<.40?"cat": r<.44?"newspaper": r<.48?"tapao":"tissue"; }
 let phase = "lobby", round = 0, endsAt = 0, throwsThisRound = 0, godTable = null, godKind = null;
 let soupVictims = [], auntyVictims = [];
 const KINDS = [
@@ -215,12 +231,16 @@ function onLand(f){
       t.packs.forEach(q=>{ q.sweep = 1; }); t.packs = []; popText("🧹 AUNTY SAPU!", f.to, "#ff5d5d"); }
     setTimeout(()=>scene.remove(f.mesh), 600); return;
   }
-  if (onGod) { t.packs.push(f); popText(f.item==="umbrella" ? "☂️ x2!" : "+1 " + f.name, f.to, "#ffd84a"); }
+  if (f.item === "durian") {
+    if (onGod) { const gone = t.packs.splice(0, Math.min(4, t.packs.length)); gone.forEach(q=>{ q.sweep = 1; }); popText(ITEMS.durian.pop, f.to, "#9be15d"); }
+    setTimeout(()=>scene.remove(f.mesh), 900); return;
+  }
+  if (onGod) { t.packs.push(f); popText(ITEMS[f.item]?.pop || "+1 " + f.name, f.to, "#ffd84a"); }
   landed.push(f);
 }
 const pops = [];
 function popText(text, pos, color){ const s = labelSprite(text, { scale: 4.5, bg: null, fg: color }); s.position.copy(pos).add(new THREE.Vector3(0,3.2,0)); scene.add(s); pops.push({ s, t:0 }); }
-function owner(){ if (!godTable) return null; const m = {}; godTable.packs.forEach(p=>{ m[p.pid] = (m[p.pid]||0) + (p.item==="umbrella"?2:1); });
+function owner(){ if (!godTable) return null; const m = {}; godTable.packs.forEach(p=>{ m[p.pid] = (m[p.pid]||0) + (ITEMS[p.item]?.w ?? 1); });
   let best=null, bv=0; for (const k in m) if (m[k] > bv){ bv = m[k]; best = k; } return best ? { a: avatars[best], n: bv } : null; }
 
 // ================= realtime =================
@@ -256,7 +276,7 @@ function clearRound(){
 function startRound(){
   document.getElementById("startBtn").style.display = "none";
   document.getElementById("commentary").style.display = "none"; banner.style.display = "none"; big.innerHTML = "";
-  clearRound(); round++;
+  clearRound(); round++; fillBots(40);
   godTable = tables[Math.floor(Math.random()*tables.length)];
   godKind = KINDS[Math.floor(Math.random()*KINDS.length)];
   ring.position.set(godTable.x, 2.4, godTable.z); ring.visible = true;
@@ -403,16 +423,18 @@ renderer.domElement.addEventListener("pointerup", e=>{ if(!ldown) return; ldown=
   const dy=e.clientY-lsy, dx=e.clientX-lsx, dt=Math.max(30,performance.now()-lst);
   if (dy > -30 || phase!=="play") return;
   e.preventDefault();
-  onThrow({ pid:"host", name:hostName, color:"#222", face:hostFace, dx: dx/Math.max(80,-dy) + (lsx/innerWidth-.5)*1.2, power: Math.min(1.6,(-dy/dt)/1.2), item: Math.random()<.08?"aunty":Math.random()<.15?"umbrella":"tissue" }); });
-const BOTN = ["Auntie Mei","Uncle Lim","Ah Beng","Ah Huat","Makcik Siti","Uncle Raju","Kopi Kia","Ah Lian","Aunty Rose","Ah Seng","Boss Tan","Ah Girl"];
+  onThrow({ pid:"host", name:hostName, color:"#222", face:hostFace, dx: dx/Math.max(80,-dy) + (lsx/innerWidth-.5)*1.2, power: Math.min(1.6,(-dy/dt)/1.2), item: rollItem() }); });
+const BOTN = ["Auntie Mei","Uncle Lim","Ah Beng","Ah Huat","Makcik Siti","Uncle Raju","Kopi Kia","Ah Lian","Aunty Rose","Ah Seng","Boss Tan","Ah Girl","Uncle Muthu","Ah Pek","Kiasu Kevin","NS Boy","Grab Uncle","Tuition Mum","Crypto Bro","Ah Ma","Intern Dave","Uncle Ong","Makcik Ros","Ah Boy","Bubble Tea Girl","Durian King","Uncle Kopi O","Lanyard Lady","Ah Gong","Startup CEO","Aunty Lucy","Kopi Peng","Ah Tiong","Aunty Faridah","Bangla Bro","Ah Hock","Mat Rempit","Uncle Teh","Ah Neh","Pasar Queen"];
 const BOTF = ["🤡","💀","🗿","🤪","😏","😤","🥴","🤑","😈","👺","🙃","😭","🤓","🥸","🐸","🫠"];
 const BOTC = ["#e74c3c","#3498db","#2ecc71","#9b59b6","#e67e22","#1abc9c","#f1c40f","#e84393","#00b894","#6c5ce7"];
 const bots = [];
-document.getElementById("botBtn").onclick = () => { for (let i=0;i<5;i++){ const k = bots.length; const b = { pid:"bot"+k, name: BOTN[k%BOTN.length] + (k>=BOTN.length?" "+k:""), color: BOTC[k%BOTC.length], face: BOTF[k%BOTF.length] }; bots.push(b); ensureAvatar(b); }
-  document.getElementById("botBtn").textContent = `🤖 ${bots.length} bots (+5)`; };
-setInterval(()=>{ if (phase!=="play" || !godTable) return; bots.forEach(b=>{ if (Math.random() < .3){ const a = avatars[b.pid];
+document.getElementById("botBtn").onclick = () => { for (let i=0;i<5;i++) addBot(); document.getElementById("botBtn").textContent = `🤖 ${bots.length} bots (+5)`; };
+function addBot(){ const k = bots.length; const b = { pid:"bot"+k, name: BOTN[k%BOTN.length] + (k>=BOTN.length?" "+k:""), color: BOTC[k%BOTC.length], face: BOTF[k%BOTF.length] }; bots.push(b); ensureAvatar(b); }
+function fillBots(target=40){ const humans = Object.keys(avatars).filter(k=>!k.startsWith("bot")).length; while (bots.length + humans < target) addBot();
+  document.getElementById("botBtn").textContent = `🤖 ${bots.length} bots (+5)`; }
+setInterval(()=>{ if (phase!=="play" || !godTable) return; bots.forEach(b=>{ if (Math.random() < .12){ const a = avatars[b.pid]; if (!a) return;
   const need = (godTable.x - a.group.position.x)/14, needP = (10 - godTable.z)/13;
-  onThrow({ ...b, dx: need + (Math.random()-.5)*.5, power: needP + (Math.random()-.5)*.45, item: Math.random()<.06?"aunty":Math.random()<.12?"umbrella":"tissue" }); } }); }, 450);
+  onThrow({ ...b, dx: need + (Math.random()-.5)*.9, power: needP + (Math.random()-.5)*.7, item: rollItem() }); } }); }, 450);
 
 const joinUrl = location.href.replace(/screen\.html.*$/, "index.html");
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(joinUrl);

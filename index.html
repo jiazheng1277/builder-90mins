@@ -79,9 +79,10 @@ document.getElementById("file").onchange = async (e) => {
 };
 let myName = "", phase = "lobby", endsAt = 0, nextItem = "tissue", lastThrow = 0, ch;
 
-function rollItem(){ const r = Math.random(); return r < 0.08 ? "aunty" : r < 0.2 ? "umbrella" : "tissue"; }
-const ICON = { tissue:"🧻", umbrella:"☂️", aunty:"👵🧹" };
-const LABEL = { tissue:"Tissue packet", umbrella:"UMBRELLA — counts x2!", aunty:"CLEANING AUNTY — sapu one table!" };
+function rollItem(){ const r = Math.random();
+  return r<.05?"aunty": r<.10?"durian": r<.15?"baby": r<.20?"grandma": r<.26?"umbrella": r<.31?"slipper": r<.36?"lanyard": r<.40?"cat": r<.44?"newspaper": r<.48?"tapao":"tissue"; }
+const ICON = { tissue:"🧻", umbrella:"☂️", aunty:"👵🧹", baby:"👶", grandma:"🧓", slipper:"🩴", lanyard:"🪪", cat:"🐈", newspaper:"📰", tapao:"🥡", durian:"🍈" };
+const LABEL = { tissue:"Tissue packet", umbrella:"UMBRELLA — counts x2!", aunty:"CLEANING AUNTY — sapu the table!", baby:"YOUR BABY — counts x3 😱", grandma:"YOUR AH MA — counts x3", slipper:"Uncle's slipper", lanyard:"Office lanyard — x2 (very powerful in SG)", cat:"Kopitiam cat — x2", newspaper:"Zaobao newspaper", tapao:"Tapao bag", durian:"DURIAN — chase away 4 packets!" };
 function showItem(){ document.getElementById("icon").textContent = ICON[nextItem]; document.getElementById("next").textContent = "In hand: " + LABEL[nextItem]; }
 
 
