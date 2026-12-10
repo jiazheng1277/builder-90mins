@@ -40,7 +40,7 @@
 </div>
 <div id="side">
   <div class="card" id="qr"><h3>SCAN TO JOIN</h3><img id="qrimg" alt="QR"></div>
-  <div class="card"><h3>🏆 KOPITIAM KINGS</h3><div id="lb"><div style="opacity:.6">No chope yet</div></div></div>
+  <div class="card"><h3>🏆 KOPITIAM KINGS · WINS</h3><div id="lb"><div style="opacity:.6">No chope yet</div></div></div>
 </div>
 <div id="center"><div id="big"></div></div>
 <div id="banner"></div>
@@ -326,7 +326,7 @@ async function endRound(){
   const o = owner(); let winner = o?.a; let stolen = null;
   if (winner && (FORCE_STEAL || (!lastStolen && Math.random() < 0.2))) { stolen = { loser: winner, line: AUNTY_LINES[Math.floor(Math.random()*AUNTY_LINES.length)] };
     winner = { pid:"npc-aunty", name:"路边 Aunty", color:"#7b4fa0", face:"👵" }; }
-  if (winner && !stolen) total[winner.name] = (total[winner.name]||0) + 1;
+  if (winner && !stolen && !String(winner.pid).startsWith("bot")) total[winner.name] = (total[winner.name]||0) + 1;
   renderLB();
   const results = {}; if (winner) results[winner.pid] = 1;
   lastStolen = !!stolen;
@@ -337,7 +337,7 @@ async function endRound(){
     winners: [{ label: godKind.label, owner: winner?.name || null, god: true }],
     twist: stolen ? `${stolen.loser.name} won the table but a roadside aunty walked over and took it, saying: "${stolen.line}"` : null,
     soup: [...new Set(soupVictims)].slice(0,5), aunty: [...new Set(auntyVictims)].slice(0,5) };
-  if (sb && winner) sb.from("scores").insert({ round_no: round, player: winner.name, points: 1 }).then(()=>{});
+  if (sb && winner && !stolen && !String(winner.pid).startsWith("bot")) sb.from("scores").insert({ round_no: round, player: winner.name, points: 1 }).then(()=>renderLB());
   let text = "";
   if (stolen) text = `👵 "${stolen.line}" — Wah lau, ${stolen.loser.name} chope until so hard, in the end 惨败给路边 Aunty! Respect elderly lah!`;
   else try { if (sb) { const { data } = await sb.functions.invoke("commentary", { body: summary }); text = data?.text || ""; } } catch (e) {}
@@ -351,7 +351,8 @@ async function endRound(){
   setTimeout(()=>{ const b = document.getElementById("startBtn"); b.textContent = "NEXT ROUND ▶"; b.style.display = "block"; }, 6000);
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function renderLB(){ const arr = Object.entries(total).sort((a,b)=>b[1]-a[1]).slice(0,6);
+async function renderLB(){ let arr = Object.entries(total).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if (sb) { try { const { data } = await sb.from("leaderboard").select("player,points").limit(6); if (data && data.length) arr = data.map(r=>[r.player, r.points]); } catch(e){} }
   document.getElementById("lb").innerHTML = arr.length ? arr.map(([n,p],i)=>`<div><span>${["🥇","🥈","🥉"][i]||"·"} ${esc(n)}</span><b>${p}</b></div>`).join("") : '<div style="opacity:.6">No chope yet</div>'; }
 
 // ================= celebration =================
@@ -509,7 +510,7 @@ function loop(){
   else timerEl.textContent = "";
   renderer.render(scene, camera); requestAnimationFrame(loop);
 }
-loop();
+loop(); renderLB(); setInterval(renderLB, 15000);
 document.addEventListener("touchmove", e => { if (e.target === renderer.domElement) e.preventDefault(); }, { passive:false });
 window.__test = { startRound, avatars, get phase(){ return phase; } };
 </script>
