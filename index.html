@@ -6,7 +6,12 @@
 <title>Chope Royale 🧻</title>
 <style>
   html,body{margin:0;height:100%;background:#1b1410;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-  #join{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+  #join{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center;overflow:auto}
+  #faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:92%}
+  #faces button{font-size:30px;padding:6px 0;border-radius:12px;background:#ffffff18;border:3px solid transparent}
+  #faces button.on{border-color:#ffd84a;background:#ffd84a33}
+  #upl{background:#ffffff22;padding:10px 16px;border-radius:999px;font-weight:700}
+  #mine{width:64px;height:64px;border-radius:50%;object-fit:cover;display:none;border:3px solid #ffd84a}
   h1{margin:0;font-size:40px}
   input{font-size:22px;padding:14px;border-radius:12px;border:0;width:80%;text-align:center}
   button{font-size:24px;font-weight:900;padding:16px 36px;border-radius:999px;border:0;background:#3ecf8e;color:#111}
@@ -26,6 +31,10 @@
   <h1>🧻 CHOPE ROYALE</h1>
   <div>Throw your tissue onto the god tables.<br>Swipe UP hard toward the big screen!</div>
   <input id="name" maxlength="18">
+  <div style="font-weight:800">Pick your face 👇 (the uglier the better)</div>
+  <div id="faces"></div>
+  <label id="upl">📷 Upload your own meme<input type="file" id="file" accept="image/*" hidden></label>
+  <img id="mine" alt="">
   <button id="go">JOIN 🪑</button>
 </div>
 <div id="game">
@@ -47,6 +56,27 @@ const nameIn = document.getElementById("name");
 nameIn.value = localStorage.getItem("name") || NAMES[Math.floor(Math.random()*NAMES.length)] + " " + Math.floor(Math.random()*90+10);
 const color = COLORS[Math.floor(Math.random()*COLORS.length)];
 document.documentElement.style.setProperty("--c", color);
+const FACES = ["🤡","💀","🗿","🤪","😏","😤","🥴","🤑","😈","👺","🙃","😭","🤓","🥸","🐸","🫠","🤬","🥵"];
+let myFace = localStorage.getItem("face") || FACES[Math.floor(Math.random()*FACES.length)];
+const fBox = document.getElementById("faces");
+function drawFaces(){ fBox.innerHTML = ""; FACES.forEach(f=>{ const b = document.createElement("button"); b.textContent = f; if (f===myFace) b.className="on";
+  b.onclick = ()=>{ myFace = f; document.getElementById("mine").style.display="none"; drawFaces(); }; fBox.appendChild(b); }); }
+drawFaces();
+document.getElementById("file").onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const lbl = document.getElementById("upl"); lbl.firstChild.textContent = "⏳ Uploading… ";
+  try {
+    const img = await createImageBitmap(file); const c = document.createElement("canvas"); const S = 256; c.width = c.height = S;
+    const sc = Math.max(S/img.width, S/img.height); c.getContext("2d").drawImage(img, S/2-img.width*sc/2, S/2-img.height*sc/2, img.width*sc, img.height*sc);
+    const blob = await new Promise(r=>c.toBlob(r, "image/jpeg", .85));
+    const path = `${pid}-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("faces").upload(path, blob, { contentType:"image/jpeg" });
+    if (error) throw error;
+    myFace = sb.storage.from("faces").getPublicUrl(path).data.publicUrl;
+    const m = document.getElementById("mine"); m.src = myFace; m.style.display = "block"; drawFaces();
+    lbl.firstChild.textContent = "✅ Your meme is your face! ";
+  } catch (err) { lbl.firstChild.textContent = "❌ Upload failed, pick an emoji "; }
+};
 let myName = "", phase = "lobby", endsAt = 0, nextItem = "tissue", lastThrow = 0, ch;
 
 function rollItem(){ const r = Math.random(); return r < 0.08 ? "aunty" : r < 0.2 ? "umbrella" : "tissue"; }
@@ -54,14 +84,15 @@ const ICON = { tissue:"🧻", umbrella:"☂️", aunty:"👵🧹" };
 const LABEL = { tissue:"Tissue packet", umbrella:"UMBRELLA — counts x2!", aunty:"CLEANING AUNTY — sapu one table!" };
 function showItem(){ document.getElementById("icon").textContent = ICON[nextItem]; document.getElementById("next").textContent = "In hand: " + LABEL[nextItem]; }
 
+
 document.getElementById("go").onclick = () => {
-  myName = (nameIn.value || "Anon").trim().slice(0,18); try{localStorage.setItem("name",myName)}catch(e){}
+  myName = (nameIn.value || "Anon").trim().slice(0,18); try{localStorage.setItem("name",myName); localStorage.setItem("face",myFace)}catch(e){}
   document.getElementById("join").style.display = "none"; document.getElementById("game").style.display = "flex";
   document.getElementById("me").textContent = "You are " + myName;
   nextItem = rollItem(); showItem();
   ch = sb.channel(CHANNEL, { config: { broadcast: { self: false }, presence: { key: pid } } });
   ch.on("broadcast", { event: "state" }, ({ payload }) => onState(payload));
-  ch.subscribe(s => { if (s === "SUBSCRIBED") { ch.track({ name: myName }); ch.send({ type:"broadcast", event:"hello", payload:{ pid } }); setStatus(); } });
+  ch.subscribe(s => { if (s === "SUBSCRIBED") { ch.track({ name: myName, color, face: myFace }); ch.send({ type:"broadcast", event:"hello", payload:{ pid, name: myName, color, face: myFace } }); setStatus(); } });
 };
 
 let resultText = "";
@@ -69,7 +100,7 @@ function onState(p){
   const prev = phase; phase = p.phase; endsAt = p.endsAt;
   if (p.phase === "result" && p.results){
     const mine = p.results[pid] || 0;
-    resultText = mine ? `🎉 You chope liao! +${mine} pts` : "😭 No table for you. Paiseh lah.";
+    resultText = p.stolen === pid ? "💀 You won… then 惨败给路边 Aunty. Respect elderly lah!" : mine ? `👑 YOU CHOPE THE GOD TABLE!` : `😭 ${p.winner ? p.winner + " got the table." : "Nobody got it."} Paiseh lah.`;
     if (mine && navigator.vibrate) navigator.vibrate([80,60,80]);
   }
   if (p.phase === "countdown" && prev !== "countdown") resultText = "";
@@ -88,7 +119,7 @@ setInterval(()=>{ if (phase==="play"){ const l=Math.max(0,Math.ceil((endsAt-Date
 // swipe
 const pack = document.getElementById("pack");
 let sx=0, sy=0, st=0, down=false;
-addEventListener("pointerdown", e => { down=true; sx=e.clientX; sy=e.clientY; st=performance.now(); pack.style.transform="scale(.94)"; });
+addEventListener("pointerdown", e => { if (!ch) return; down=true; sx=e.clientX; sy=e.clientY; st=performance.now(); pack.style.transform="scale(.94)"; });
 addEventListener("pointerup", e => {
   if (!down) return; down=false; pack.style.transform="";
   const dx = e.clientX - sx, dy = e.clientY - sy, dt = Math.max(30, performance.now()-st);
@@ -98,7 +129,7 @@ addEventListener("pointerup", e => {
   lastThrow = performance.now();
   const speed = (-dy) / dt;                   // px per ms
   const power = Math.min(1.6, speed / 1.6);
-  const payload = { pid, name: myName, color, x: sx / innerWidth, dx: dx / Math.max(80,-dy) , power, item: nextItem };
+  const payload = { pid, name: myName, color, face: myFace, x: sx / innerWidth, dx: dx / Math.max(80,-dy) , power, item: nextItem };
   ch.send({ type:"broadcast", event:"throw", payload });
   flyAnim(nextItem, e.clientX, e.clientY);
   if (navigator.vibrate) navigator.vibrate(25);
