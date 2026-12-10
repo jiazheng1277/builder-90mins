@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chope Royale 🧻</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b1410;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  #join{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+  h1{margin:0;font-size:40px}
+  input{font-size:22px;padding:14px;border-radius:12px;border:0;width:80%;text-align:center}
+  button{font-size:24px;font-weight:900;padding:16px 36px;border-radius:999px;border:0;background:#3ecf8e;color:#111}
+  #game{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:18px 0 40px}
+  #status{font-size:22px;font-weight:800;text-align:center;padding:0 16px;min-height:60px}
+  #pack{width:62vw;height:40vw;max-width:320px;max-height:210px;background:#fff;border-radius:22px;border:10px solid var(--c);position:relative;display:flex;align-items:center;justify-content:center;font-size:64px;box-shadow:0 12px 0 #0006;transition:transform .05s}
+  #pack .band{position:absolute;left:0;right:0;top:42%;height:16%;background:var(--c)}
+  #pack span{position:relative}
+  #hint{font-size:18px;opacity:.8}
+  #next{font-size:18px;background:#0006;padding:6px 14px;border-radius:999px}
+  .fly{position:fixed;font-size:60px;pointer-events:none;transition:transform .45s ease-in,opacity .45s;z-index:9}
+  #me{font-size:14px;opacity:.7}
+</style>
+</head>
+<body>
+<div id="join">
+  <h1>🧻 CHOPE ROYALE</h1>
+  <div>Throw your tissue onto the god tables.<br>Swipe UP hard toward the big screen!</div>
+  <input id="name" maxlength="18">
+  <button id="go">JOIN 🪑</button>
+</div>
+<div id="game">
+  <div id="status">Connecting…</div>
+  <div id="next"></div>
+  <div id="pack"><div class="band"></div><span id="icon">🧻</span></div>
+  <div id="hint">⬆️ SWIPE UP to throw · left/right to aim</div>
+  <div id="me"></div>
+</div>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, CHANNEL } from "./config.js";
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const NAMES = ["Uncle","Aunty","Ah Boy","Ah Girl","Ah Seng","Ah Lian","Kopi Kia","Makan Pro"];
+const COLORS = ["#e74c3c","#3498db","#2ecc71","#9b59b6","#e67e22","#1abc9c","#f1c40f","#e84393","#00b894","#6c5ce7"];
+let pid = localStorage.getItem("pid") || Math.random().toString(36).slice(2,10); try{localStorage.setItem("pid",pid)}catch(e){}
+const nameIn = document.getElementById("name");
+nameIn.value = localStorage.getItem("name") || NAMES[Math.floor(Math.random()*NAMES.length)] + " " + Math.floor(Math.random()*90+10);
+const color = COLORS[Math.floor(Math.random()*COLORS.length)];
+document.documentElement.style.setProperty("--c", color);
+let myName = "", phase = "lobby", endsAt = 0, nextItem = "tissue", lastThrow = 0, ch;
+
+function rollItem(){ const r = Math.random(); return r < 0.08 ? "aunty" : r < 0.2 ? "umbrella" : "tissue"; }
+const ICON = { tissue:"🧻", umbrella:"☂️", aunty:"👵🧹" };
+const LABEL = { tissue:"Tissue packet", umbrella:"UMBRELLA — counts x2!", aunty:"CLEANING AUNTY — sapu one table!" };
+function showItem(){ document.getElementById("icon").textContent = ICON[nextItem]; document.getElementById("next").textContent = "In hand: " + LABEL[nextItem]; }
+
+document.getElementById("go").onclick = () => {
+  myName = (nameIn.value || "Anon").trim().slice(0,18); try{localStorage.setItem("name",myName)}catch(e){}
+  document.getElementById("join").style.display = "none"; document.getElementById("game").style.display = "flex";
+  document.getElementById("me").textContent = "You are " + myName;
+  nextItem = rollItem(); showItem();
+  ch = sb.channel(CHANNEL, { config: { broadcast: { self: false }, presence: { key: pid } } });
+  ch.on("broadcast", { event: "state" }, ({ payload }) => onState(payload));
+  ch.subscribe(s => { if (s === "SUBSCRIBED") { ch.track({ name: myName }); ch.send({ type:"broadcast", event:"hello", payload:{ pid } }); setStatus(); } });
+};
+
+let resultText = "";
+function onState(p){
+  const prev = phase; phase = p.phase; endsAt = p.endsAt;
+  if (p.phase === "result" && p.results){
+    const mine = p.results[pid] || 0;
+    resultText = mine ? `🎉 You chope liao! +${mine} pts` : "😭 No table for you. Paiseh lah.";
+    if (mine && navigator.vibrate) navigator.vibrate([80,60,80]);
+  }
+  if (p.phase === "countdown" && prev !== "countdown") resultText = "";
+  if (p.phase === "play" && prev !== "play" && navigator.vibrate) navigator.vibrate(200);
+  setStatus(p);
+}
+function setStatus(p){
+  const s = document.getElementById("status");
+  if (phase === "play") s.innerHTML = "🔥 CHOPE NOW!! 🔥";
+  else if (phase === "countdown") s.textContent = "Get ready… look at the big screen 👀";
+  else if (phase === "result" || phase === "settle") s.textContent = resultText || "Counting tissues…";
+  else s.textContent = "Waiting for host to start…";
+}
+setInterval(()=>{ if (phase==="play"){ const l=Math.max(0,Math.ceil((endsAt-Date.now())/1000)); document.getElementById("status").textContent = `🔥 CHOPE NOW!! ${l}s`; } }, 250);
+
+// swipe
+const pack = document.getElementById("pack");
+let sx=0, sy=0, st=0, down=false;
+addEventListener("pointerdown", e => { down=true; sx=e.clientX; sy=e.clientY; st=performance.now(); pack.style.transform="scale(.94)"; });
+addEventListener("pointerup", e => {
+  if (!down) return; down=false; pack.style.transform="";
+  const dx = e.clientX - sx, dy = e.clientY - sy, dt = Math.max(30, performance.now()-st);
+  if (dy > -40) return;                       // must swipe up
+  if (phase !== "play") { flash("Not yet! Wait for CHOPE NOW"); return; }
+  if (performance.now() - lastThrow < 350) return;
+  lastThrow = performance.now();
+  const speed = (-dy) / dt;                   // px per ms
+  const power = Math.min(1.6, speed / 1.6);
+  const payload = { pid, name: myName, color, x: sx / innerWidth, dx: dx / Math.max(80,-dy) , power, item: nextItem };
+  ch.send({ type:"broadcast", event:"throw", payload });
+  flyAnim(nextItem, e.clientX, e.clientY);
+  if (navigator.vibrate) navigator.vibrate(25);
+  nextItem = rollItem(); showItem();
+});
+function flyAnim(item, x, y){
+  const d = document.createElement("div"); d.className="fly"; d.textContent = ICON[item];
+  d.style.left = (x-30)+"px"; d.style.top = (y-30)+"px"; document.body.appendChild(d);
+  requestAnimationFrame(()=>{ d.style.transform = `translateY(-${y+120}px) scale(.4) rotate(540deg)`; d.style.opacity = ".2"; });
+  setTimeout(()=>d.remove(), 500);
+}
+function flash(t){ const s=document.getElementById("status"); const o=s.textContent; s.textContent=t; setTimeout(()=>setStatus(),900); }
+</script>
+</body>
+</html>
