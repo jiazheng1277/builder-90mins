@@ -304,8 +304,8 @@ function startRound(){
   bowl = new THREE.Mesh(new THREE.CylinderGeometry(.7,.45,.5,20), new THREE.MeshStandardMaterial({ color:"#f6c26b" }));
   const ang = Math.random()*Math.PI*2; bowl.position.set(godTable.x + Math.cos(ang)*1.1, 2.55, godTable.z + Math.sin(ang)*1.1); scene.add(bowl);
   phase = "countdown"; endsAt = Date.now() + 3000; sendState();
-  setTimeout(()=>{ phase = "play"; endsAt = Date.now() + 15000; sendState(); }, 3000);
-  setTimeout(endRound, 18000);
+  setTimeout(()=>{ phase = "play"; endsAt = Date.now() + 10000; sendState(); }, 3000);
+  setTimeout(endRound, 13000);
 }
 async function endRound(){
   phase = "settle"; sendState();
