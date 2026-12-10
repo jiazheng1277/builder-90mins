@@ -30,6 +30,25 @@
   .btn{position:fixed;font-weight:900;border:0;border-radius:999px;cursor:pointer;z-index:4}
   #startBtn{left:50%;top:64%;transform:translateX(-50%);font-size:clamp(20px,3vw,32px);padding:16px 38px;background:#3ecf8e;color:#111;box-shadow:0 6px 0 #0a5}
   #botBtn{left:12px;bottom:12px;font-size:14px;padding:9px 14px;background:#ffd84a;color:#111}
+  @media (max-aspect-ratio: 1/1) {
+    #hud{top:6px;left:6px;right:6px}
+    .pill{font-size:11px;padding:5px 9px}
+    #timer{font-size:34px}
+    #side{top:auto;bottom:12px;right:auto;left:50%;transform:translateX(-50%);width:auto;flex-direction:row;gap:8px;align-items:stretch}
+    #side .card{width:140px;box-sizing:border-box}
+    .card{padding:6px;border-radius:10px}
+    .card h3{font-size:10px;margin-bottom:4px}
+    #lb div{font-size:12px}
+    #banner{top:8%;font-size:clamp(18px,6.2vw,30px);width:94vw}
+    #banner div{font-size:.55em!important}
+    #combo{top:96px!important;left:8px!important;transform:scale(.5);transform-origin:left top!important}
+    #commentary{bottom:6px;width:94vw;font-size:13px;padding:10px 12px;max-height:26vh;overflow:auto;box-sizing:border-box}
+    #startBtn{top:auto;bottom:calc(26vh + 18px);font-size:18px;padding:12px 26px}
+    #skipBtn{top:auto!important;bottom:calc(26vh + 80px);font-size:14px!important}
+    #botBtn{left:auto;right:6px;bottom:auto;top:44px;font-size:11px;padding:6px 10px}
+    body.res #side{display:none}
+    body.res #startBtn{left:auto;right:8px;transform:none}
+  }
 </style>
 </head>
 <body>
@@ -72,10 +91,17 @@ const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
 const CAM_HOME = { pos: new THREE.Vector3(0, 27, 23), look: new THREE.Vector3(0, 0, -0.5) };
 camera.position.copy(CAM_HOME.pos); camera.lookAt(CAM_HOME.look);
 let camLook = CAM_HOME.look.clone(), camTargetPos = CAM_HOME.pos.clone(), camTargetLook = CAM_HOME.look.clone();
+let celebrate = null, portrait = false;
 function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight;
-  camera.fov = camera.aspect < 1.2 ? 72 : 48; camera.updateProjectionMatrix(); }
-addEventListener("resize", resize); resize();
+  const a = camera.aspect; camera.fov = a < 1.2 ? 60 : 48; camera.updateProjectionMatrix();
+  if (a < 1.2) { const vf = THREE.MathUtils.degToRad(camera.fov/2); const hf = Math.atan(Math.tan(vf)*a); const d = 18.5/Math.tan(hf); scene.fog.near = d*1.3; scene.fog.far = d*2.5; portrait = true;
+    CAM_HOME.pos.set(0, d*0.82, d*0.5 + 2); CAM_HOME.look.set(0, 0, 1.5); }
+  else { CAM_HOME.pos.set(0, 27, 23); CAM_HOME.look.set(0, 0, -0.5); scene.fog.near = 45; scene.fog.far = 80; portrait = false; }
+  if (typeof fans !== "undefined") fans.forEach(f=>f.visible = !portrait);
+  if (typeof celebrate === "undefined" || !celebrate) { camTargetPos?.copy(CAM_HOME.pos); camTargetLook?.copy(CAM_HOME.look); } }
+addEventListener("resize", resize);
 
+resize(); camera.position.copy(CAM_HOME.pos); camLook.copy(CAM_HOME.look);
 const hemi = new THREE.HemisphereLight("#fff3dd", "#553322", 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight("#fff", 1.6); sun.position.set(10, 30, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera, { left:-25, right:25, top:20, bottom:-20 }); scene.add(sun);
@@ -110,12 +136,13 @@ STALLS.forEach(([n,col],i)=>{
 });
 const orange = new THREE.MeshStandardMaterial({ color:"#e8561c" });
 for (const x of [-21, 21]) for (const z of [-11, 0, 11]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.8, 10, .8), orange); p.position.set(x, 5, z); scene.add(p); }
-const fans = [];
+var fans = [];
 for (const x of [-12, -4, 4, 12]) for (const z of [-3, 3]) {
   const f = new THREE.Group(); f.position.set(x, 11, z);
   for (let k=0;k<3;k++){ const b = new THREE.Mesh(new THREE.BoxGeometry(3,.05,.4), new THREE.MeshStandardMaterial({color:"#eee"})); b.rotation.y = k*Math.PI*2/3; f.add(b); }
   scene.add(f); fans.push(f);
 }
+fans.forEach(f=>f.visible = !portrait);
 
 const tableMat = new THREE.MeshStandardMaterial({ color:"#f07b1f" });
 const stoolMat = new THREE.MeshStandardMaterial({ color:"#ffcc1a" });
@@ -282,7 +309,7 @@ if (sb) {
 // ================= round flow =================
 const big = document.getElementById("big"), timerEl = document.getElementById("timer"), banner = document.getElementById("banner");
 const total = {};
-let hero = null, celebrate = null, fx = [], celebTaunt = "", lastStolen = false;
+let hero = null, fx = [], celebTaunt = "", lastStolen = false;
 let firstLobby = true, lobbyTimer = null;
 function humans(){ return Object.values(avatars).filter(a=>!String(a.pid).startsWith("bot")); }
 function openLobby(){
@@ -296,11 +323,12 @@ document.getElementById("skipBtn").onclick = () => { clearTimeout(lobbyTimer); s
 document.getElementById("startBtn").onclick = openLobby;
 addEventListener("keydown", e => { if (e.code === "Space" && (phase==="lobby"||phase==="result")) openLobby(); });
 function clearRound(){
+  document.body.classList.remove("res");
   landed.forEach(f=>scene.remove(f.mesh)); landed = []; flying.forEach(f=>scene.remove(f.mesh)); flying.length = 0;
   tables.forEach(t=>t.packs=[]); if (bowl) scene.remove(bowl); if (godLabel) scene.remove(godLabel);
   if (hero) { scene.remove(hero.group); hero = null; } fx.forEach(o=>scene.remove(o)); fx = []; celebrate = null;
   Object.values(avatars).forEach(a=>{ a.group.visible = true; a.lab.visible = true; });
-  tables.forEach(tb=>tb.group.visible = true); fans.forEach(f=>f.visible = true);
+  tables.forEach(tb=>tb.group.visible = true); fans.forEach(f=>f.visible = !portrait);
   soupVictims = []; auntyVictims = []; throwsThisRound = 0; combos = {}; document.getElementById("combo").innerHTML = "";
   camTargetPos.copy(CAM_HOME.pos); camTargetLook.copy(CAM_HOME.look); hemi.color.set("#fff3dd");
 }
@@ -330,6 +358,7 @@ async function endRound(){
   renderLB();
   const results = {}; if (winner) results[winner.pid] = 1;
   lastStolen = !!stolen;
+  document.body.classList.add("res");
   startCelebration(winner, stolen);
   if (stolen) delete results[stolen.loser.pid];
   sendState({ results, winner: winner?.name || null, stolen: stolen ? stolen.loser.pid : null });
