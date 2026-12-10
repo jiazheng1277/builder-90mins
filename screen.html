@@ -289,7 +289,7 @@ function openLobby(){
   document.getElementById("startBtn").style.display = "none"; document.getElementById("skipBtn").style.display = "block";
   document.getElementById("commentary").style.display = "none"; banner.style.display = "none";
   clearRound(); godTable = null; godKind = null; ring.visible = false; beam.visible = false;
-  phase = "waiting"; endsAt = Date.now() + (firstLobby ? 20000 : 10000); firstLobby = false; sendState();
+  phase = "waiting"; endsAt = Date.now() + 10000; firstLobby = false; sendState();
   clearTimeout(lobbyTimer); lobbyTimer = setTimeout(startRound, endsAt - Date.now());
 }
 document.getElementById("skipBtn").onclick = () => { clearTimeout(lobbyTimer); startRound(); };
