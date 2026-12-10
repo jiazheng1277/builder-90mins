@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chope Royale 3D — Big Screen</title>
+<title>Chope Your Seat La! — Big Screen</title>
 <style>
   html,body{margin:0;height:100%;background:#120c08;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
   canvas{display:block;touch-action:none}
@@ -34,7 +34,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="pill">🧻 CHOPE ROYALE · Round <span id="rnd">0</span></div>
+  <div class="pill">🧻 CHOPE YOUR SEAT LA! · Round <span id="rnd">0</span></div>
   <div id="timer"></div>
   <div class="pill">📱 <span id="pc">0</span> players · <span id="tc">0</span> packets</div>
 </div>
@@ -45,7 +45,7 @@
 <div id="center"><div id="big"></div></div>
 <div id="banner"></div>
 <div id="commentary"></div>
-<div id="host"><div style="font-weight:900;font-size:22px;margin-bottom:8px">🧻 Your name & face</div>
+<div id="host"><div style="font-weight:900;font-size:22px;margin-bottom:8px">🧻 CHOPE YOUR SEAT LA!<br><span style="font-size:15px;opacity:.8">Your name & face</span></div>
   <input id="hname" maxlength="18" placeholder="Your name"><div id="hfaces"></div>
   <label id="hupl" style="display:inline-block;background:#ffffff22;padding:9px 14px;border-radius:999px;font-weight:700;margin-bottom:10px">📷 Upload your own meme<input type="file" id="hfile" accept="image/*" hidden></label><br>
   <button id="hostGo">ENTER KOPITIAM ▶</button>
@@ -462,7 +462,7 @@ function loop(){
   if (phase==="countdown"){ big.textContent = left || "CHOPE!"; timerEl.textContent = ""; }
   else if (phase==="play"){ big.textContent = ""; timerEl.textContent = "⏱ " + left; }
   else if (phase==="settle"){ timerEl.textContent = "🛑"; }
-  else if (phase==="lobby" && document.getElementById("host").style.display === "none"){ big.innerHTML = '<div style="font-size:.6em">🧻 CHOPE ROYALE</div><div style="font-size:.22em">Scan QR · pick your face · swipe tissue onto the god table</div>'; }
+  else if (phase==="lobby" && document.getElementById("host").style.display === "none"){ big.innerHTML = '<div style="font-size:.5em">🧻 CHOPE YOUR SEAT LA!</div><div style="font-size:.22em">Scan QR · pick your face · swipe tissue onto the god table</div>'; }
   else timerEl.textContent = "";
   renderer.render(scene, camera); requestAnimationFrame(loop);
 }

@@ -1,4 +1,4 @@
-# 🧻 Chope Royale
+# 🧻 Chope Your Seat La!
 
 Built in 90 minutes at **Supabase Builder Day Singapore** (10 Dec 2026).
 
