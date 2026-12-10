@@ -289,6 +289,7 @@ function clearRound(){
   tables.forEach(t=>t.packs=[]); if (bowl) scene.remove(bowl); if (godLabel) scene.remove(godLabel);
   if (hero) { scene.remove(hero.group); hero = null; } fx.forEach(o=>scene.remove(o)); fx = []; celebrate = null;
   Object.values(avatars).forEach(a=>{ a.group.visible = true; a.lab.visible = true; });
+  tables.forEach(tb=>tb.group.visible = true); fans.forEach(f=>f.visible = true);
   soupVictims = []; auntyVictims = []; throwsThisRound = 0; combos = {}; document.getElementById("combo").innerHTML = "";
   camTargetPos.copy(CAM_HOME.pos); camTargetLook.copy(CAM_HOME.look); hemi.color.set("#fff3dd");
 }
@@ -372,7 +373,9 @@ const AUNTY_LINES = [
 ];
 function startCelebration(winner, stolen){
   const t = godTable; ring.visible = false; beam.visible = false; if (godLabel) godLabel.visible = false;
-  Object.values(avatars).forEach(a=>{ a.lab.visible = false; });
+  Object.values(avatars).forEach(a=>{ a.lab.visible = false; a.group.visible = false; });
+  tables.forEach(tb=>{ if (tb !== t) tb.group.visible = false; }); fans.forEach(f=>f.visible = false);
+  landed.forEach(f=>{ if (!t.packs.includes(f)) f.mesh.visible = false; });
   if (!winner){ banner.textContent = `😴 NOBODY CHOPE ${godKind.label}`; banner.style.display = "block";
     camTargetPos.set(t.x, 9, t.z + 12); camTargetLook.set(t.x, 2, t.z); return; }
   banner.innerHTML = stolen ? `💀 ${esc(stolen.loser.name)} 惨败给路边 Aunty!<div style="font-size:.45em;color:#fff">"${esc(stolen.line)}"</div>` : `👑 ${esc(winner.name)} CHOPE ${godKind.label}!<div style="font-size:.45em;color:#fff">"${esc(celebTaunt = TAUNTS[Math.floor(Math.random()*TAUNTS.length)])}"</div>`; banner.style.display = "block";
@@ -387,7 +390,7 @@ function startCelebration(winner, stolen){
   h.scale.setScalar(1.7); h.position.set(t.x, 2.35, t.z); scene.add(h);
   hero = { group:h, armL, armR, face: faceS };
   if (winner.group) winner.group.visible = false;
-  camTargetPos.set(t.x + 2, 1.4, t.z + 13); camTargetLook.set(t.x, 4.6, t.z);   // low angle, looking up
+  camTargetPos.set(t.x + 1.5, 1.4, t.z + (camera.aspect < 1.2 ? 12 : 10)); camTargetLook.set(t.x, 4.4, t.z);   // low angle, looking up
   if (godLabel) godLabel.visible = false;
   const conf = particles(160, "#ffd84a", .09, 16); conf.position.set(t.x, 0, t.z); scene.add(conf); fx.push(conf);
   const conf2 = particles(120, "#ff5d8a", .09, 16); conf2.position.set(t.x, 0, t.z); scene.add(conf2); fx.push(conf2);
