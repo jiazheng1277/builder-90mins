@@ -326,7 +326,7 @@ async function endRound(){
   const o = owner(); let winner = o?.a; let stolen = null;
   if (winner && (FORCE_STEAL || (!lastStolen && Math.random() < 0.2))) { stolen = { loser: winner, line: AUNTY_LINES[Math.floor(Math.random()*AUNTY_LINES.length)] };
     winner = { pid:"npc-aunty", name:"路边 Aunty", color:"#7b4fa0", face:"👵" }; }
-  if (winner && !stolen && !String(winner.pid).startsWith("bot")) total[winner.name] = (total[winner.name]||0) + 1;
+  if (winner && !String(winner.pid).startsWith("bot")) total[winner.name] = (total[winner.name]||0) + 1;
   renderLB();
   const results = {}; if (winner) results[winner.pid] = 1;
   lastStolen = !!stolen;
@@ -337,7 +337,7 @@ async function endRound(){
     winners: [{ label: godKind.label, owner: winner?.name || null, god: true }],
     twist: stolen ? `${stolen.loser.name} won the table but a roadside aunty walked over and took it, saying: "${stolen.line}"` : null,
     soup: [...new Set(soupVictims)].slice(0,5), aunty: [...new Set(auntyVictims)].slice(0,5) };
-  if (sb && winner && !stolen && !String(winner.pid).startsWith("bot")) sb.from("scores").insert({ round_no: round, player: winner.name, points: 1 }).then(()=>renderLB());
+  if (sb && winner && !String(winner.pid).startsWith("bot")) sb.from("scores").insert({ round_no: round, player: winner.name, points: 1 }).then(()=>renderLB());
   let text = "";
   if (stolen) text = `👵 "${stolen.line}" — Wah lau, ${stolen.loser.name} chope until so hard, in the end 惨败给路边 Aunty! Respect elderly lah!`;
   else try { if (sb) { const { data } = await sb.functions.invoke("commentary", { body: summary }); text = data?.text || ""; } } catch (e) {}
